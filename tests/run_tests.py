@@ -218,6 +218,45 @@ def test_dollars_year():
     check("dollars_year == indexing every government amount by hand", diff < 0.011, f"max diff {diff:.4f}")
 
 
+def test_pension_monthly():
+    # person_a_cpp/oas_monthly = the amount actually received, in dollars_year
+    # dollars: no deferral factor, indexed from dollars_year. A started both
+    # 24 months after 65, which on the *_at_65 path would add 16.8% / 14.4%.
+    ov = {"dollars_year": "2026", "sim_years": "3",
+          "person_a_cpp_start": "2022-01-01", "person_a_oas_start": "2022-01-01",
+          "person_a_cpp_at_65": None, "person_a_oas_at_65": None,
+          "person_a_cpp_monthly": "1650", "person_a_oas_monthly": "800"}
+    _, rows = run(write_cfg("pension_monthly", ov), "pension_monthly")
+    def pensions(d):   # non-reg balances are 0, so gross = pensions + registered draws
+        return f(rows, d, "household_gross") - f(rows, d, "reg_a_wd") - f(rows, d, "reg_b_wd")
+    for d, yrs in (("2027-01-01", 1), ("2028-01-01", 2)):
+        exp = (1650 + 800 + 1400 + 740) * 1.02 ** yrs
+        check(f"*_monthly used as received, indexed from dollars_year ({d[:4]})",
+              close(pensions(d), exp, 0.02), f"expected {exp:.2f}, got {pensions(d):.2f}")
+    # Same person via *_at_65: deferral applies (sanity check of the other path).
+    ov65 = dict(ov, person_a_cpp_monthly=None, person_a_oas_monthly=None,
+                person_a_cpp_at_65="1650", person_a_oas_at_65="800")
+    _, r65 = run(write_cfg("pension_at65", ov65), "pension_at65")
+    exp65 = (1650 * 1.168 + 800 * 1.144 + 1400 + 740) * 1.02
+    got65 = f(r65, "2027-01-01", "household_gross") - f(r65, "2027-01-01", "reg_a_wd") - f(r65, "2027-01-01", "reg_b_wd")
+    check("*_at_65 still gets the deferral factor", close(got65, exp65, 0.02),
+          f"expected {exp65:.2f}, got {got65:.2f}")
+    # Survivor: the deceased's CPP for the 60% rule is the received amount.
+    ovs = dict(ov, person_a_cpp_monthly="1000", person_b_cpp_at_65="600",
+               person_a_death_date="2027-06-15", tfsa_balance="100000")
+    _, rs = run(write_cfg("pension_surv", ovs), "pension_surv")
+    d = "2027-07-01"
+    exp_s = (min(600 + 0.60 * 1000, 1531.56) + 740) * 1.02
+    nonreg = f(rs, "2027-06-01", "non-registered_balance_a") + f(rs, "2027-06-01", "non-registered_balance_b") + 2500
+    got_s = f(rs, d, "household_gross") - f(rs, d, "reg_b_wd") - nonreg * 0.05 / 12   # minus non-reg yield
+    check("Survivor CPP uses the deceased's received amount", close(got_s, exp_s, 0.02),
+          f"expected {exp_s:.2f}, got {got_s:.2f}")
+    # Both forms for the same pension is an error.
+    out, rb = run(write_cfg("pension_both", dict(ov, person_a_cpp_at_65="1400")), "pension_both")
+    check("Setting both cpp_at_65 and cpp_monthly is an error",
+          "person_a_cpp_at_65" in out and "not both" in out and not rb, out.strip()[:120])
+
+
 def test_surplus():
     # Draws to the gross target exceed a low net target: the surplus is saved.
     cfg = write_cfg("surplus", {"target_net_monthly": "3000"})
@@ -304,7 +343,7 @@ def test_monte_carlo():
 def main():
     if not os.path.exists(BIN):
         sys.exit("retirement_sim not built; run `make test` (or `make` first).")
-    for t in (test_oas_clawback, test_survivor, test_event_funding, test_rrif_age, test_dollars_year,
+    for t in (test_oas_clawback, test_survivor, test_event_funding, test_rrif_age, test_dollars_year, test_pension_monthly,
               test_surplus, test_depletion_note, test_monte_carlo):
         try:
             t()

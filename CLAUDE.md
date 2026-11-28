@@ -66,7 +66,9 @@ make test        # regression tests (tests/run_tests.py, Python stdlib only)
    Unmet remainder counts as money ran out. CSV: event_from_tfsa,
    event_from_registered, event_tax.
 2. **Fixed income per person:** CPP/OAS (early/late adjustment factors,
-   indexed by gov inflation) plus non-registered yield (net ROI × balance,
+   indexed by gov inflation; or `person_x_cpp/oas_monthly` = amount actually
+   received, factor 1, also used for the survivor's pension; both forms for
+   one pension is a config error) plus non-registered yield (net ROI × balance,
    monthly, taxable). Non-registered principal does not compound.
    Net ROI = gross return (`roi_annual_pct`, or the Monte Carlo year's
    return) minus `annual_fee_pct`; it applies to every pool.

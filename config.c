@@ -159,10 +159,14 @@ int config_load(Config *c, const char *path) {
         else if (strcmp(key, "cpp_survivor_rate") == 0) { c->cpp_survivor_rate = atof(val); }
         else if (strcmp(key, "cpp_combined_max_monthly") == 0) { c->cpp_combined_max_monthly = atof(val); }
         else if (strcmp(key, "cpp_death_benefit") == 0) { c->cpp_death_benefit = atof(val); }
-        else if (strcmp(key, "person_a_cpp_at_65") == 0) { c->a.cpp_at_65 = atof(val); }
-        else if (strcmp(key, "person_a_oas_at_65") == 0) { c->a.oas_at_65 = atof(val); }
-        else if (strcmp(key, "person_b_cpp_at_65") == 0) { c->b.cpp_at_65 = atof(val); }
-        else if (strcmp(key, "person_b_oas_at_65") == 0) { c->b.oas_at_65 = atof(val); }
+        else if (strcmp(key, "person_a_cpp_at_65") == 0) { c->a.cpp_at_65 = atof(val); c->a.cpp_at_65_set = 1; }
+        else if (strcmp(key, "person_a_oas_at_65") == 0) { c->a.oas_at_65 = atof(val); c->a.oas_at_65_set = 1; }
+        else if (strcmp(key, "person_b_cpp_at_65") == 0) { c->b.cpp_at_65 = atof(val); c->b.cpp_at_65_set = 1; }
+        else if (strcmp(key, "person_b_oas_at_65") == 0) { c->b.oas_at_65 = atof(val); c->b.oas_at_65_set = 1; }
+        else if (strcmp(key, "person_a_cpp_monthly") == 0) { c->a.cpp_monthly = atof(val); }
+        else if (strcmp(key, "person_a_oas_monthly") == 0) { c->a.oas_monthly = atof(val); }
+        else if (strcmp(key, "person_b_cpp_monthly") == 0) { c->b.cpp_monthly = atof(val); }
+        else if (strcmp(key, "person_b_oas_monthly") == 0) { c->b.oas_monthly = atof(val); }
 
         else if (strcmp(key, "retirement_date") == 0) { parse_date(val, &c->retirement_date); }
         else if (strcmp(key, "sim_start_date") == 0) { parse_date(val, &c->sim_start_date); }
@@ -225,6 +229,23 @@ int config_load(Config *c, const char *path) {
     }
 
     fclose(f);
+
+    /* An entitlement at 65 and an actual monthly amount for the same
+       pension would be ambiguous: which one, and is the deferral in it? */
+    const Person *pp[2] = { &c->a, &c->b };
+    const char *who[2] = { "person_a", "person_b" };
+    for (int i = 0; i < 2; i++) {
+        if (pp[i]->cpp_at_65_set && pp[i]->cpp_monthly > 0) {
+            fprintf(stderr, "Config error: set either %s_cpp_at_65 (entitlement at 65) or %s_cpp_monthly "
+                            "(amount received), not both.\n", who[i], who[i]);
+            return 0;
+        }
+        if (pp[i]->oas_at_65_set && pp[i]->oas_monthly > 0) {
+            fprintf(stderr, "Config error: set either %s_oas_at_65 (entitlement at 65) or %s_oas_monthly "
+                            "(amount received), not both.\n", who[i], who[i]);
+            return 0;
+        }
+    }
     return 1;
 }
 

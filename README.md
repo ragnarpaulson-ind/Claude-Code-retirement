@@ -82,7 +82,11 @@ The simulator advances month by month. For each month it:
 2. **Computes fixed income** for each person:
    - CPP and OAS, with the standard early/late adjustment factors: CPP early
      0.6% reduction per month, CPP late 0.7% bonus per month, OAS late 0.6%
-     bonus per month.
+     bonus per month. Alternatively give the amount actually received
+     (`person_a_cpp_monthly`, `person_a_oas_monthly`, likewise `person_b_*`,
+     in `dollars_year` dollars): it is used as is, with no adjustment factor,
+     and indexed like everything else; it also feeds the survivor's
+     pension. Use one form or the other per pension, not both.
    - Non-registered yield: ROI on the non-registered balance, paid monthly
      and fully taxable. Non-registered principal does not compound.
 
@@ -223,13 +227,13 @@ Monte Carlo output includes:
 
 `sample_config.cfg` defines the simulation assumptions (all values are
 placeholders; the sample balances are $0):
-- personal data: names, dates of birth, CPP/OAS start dates and amounts at 65.
+- personal data: names, dates of birth, CPP/OAS start dates and amounts (at 65, or as received).
 - account balances: TFSA (combined) and per-person registered and
   non-registered balances, plus TFSA contribution room and annual grant.
 - spending targets: `target_net_monthly` (household, after tax) and
   `target_gross_monthly` (per person, before tax).
 - ROI, inflation rates, and the go-slow window.
-- `dollars_year`: the year your government amounts are in (CPP/OAS at 65,
+- `dollars_year`: the year your government amounts are in (CPP/OAS,
   tax brackets, age credits, OAS clawback threshold, CPP survivor maximum).
   They're indexed from that year to the simulation start at
   `gov_inflation_pct`, so you can paste in each year's official figures as

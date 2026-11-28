@@ -36,8 +36,14 @@ typedef struct {
     Date dob;
     Date cpp_start;
     Date oas_start;
-    double cpp_at_65;    /* monthly CPP amount if started exactly at 65, today's dollars */
-    double oas_at_65;    /* monthly OAS amount if started exactly at 65, today's dollars */
+    double cpp_at_65;    /* monthly CPP entitlement if started exactly at 65, dollars_year dollars */
+    double oas_at_65;    /* monthly OAS entitlement if started exactly at 65, dollars_year dollars */
+    /* Alternatively, the monthly amount actually received (deferral
+       already included), dollars_year dollars. 0 = not set; when set, it
+       replaces *_at_65 and no early/late factor is applied. */
+    double cpp_monthly;
+    double oas_monthly;
+    int cpp_at_65_set, oas_at_65_set;   /* *_at_65 given in the config file */
     Date death_date;     /* optional; year 0 = not modelled */
 } Person;
 

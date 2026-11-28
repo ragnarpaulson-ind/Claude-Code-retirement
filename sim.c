@@ -143,10 +143,18 @@ int run_simulation_ex(const Config *c, const char *csv_path, const historical_re
     date_add_years(c->a.dob, 65, &age65_a);
     date_add_years(c->b.dob, 65, &age65_b);
 
-    double cpp_factor_a = cpp_adjustment_factor(c->a.cpp_start, age65_a);
-    double cpp_factor_b = cpp_adjustment_factor(c->b.cpp_start, age65_b);
-    double oas_factor_a = oas_adjustment_factor(c->a.oas_start, age65_a);
-    double oas_factor_b = oas_adjustment_factor(c->b.oas_start, age65_b);
+    /* Each pension = base x factor x gov_inflate. The base is either the
+       entitlement at 65 (factor = the early/late adjustment for the start
+       date) or, when *_monthly is set, the amount actually received
+       (deferral already in it, so factor = 1). */
+    double cpp_base_a = c->a.cpp_monthly > 0 ? c->a.cpp_monthly : c->a.cpp_at_65;
+    double cpp_base_b = c->b.cpp_monthly > 0 ? c->b.cpp_monthly : c->b.cpp_at_65;
+    double oas_base_a = c->a.oas_monthly > 0 ? c->a.oas_monthly : c->a.oas_at_65;
+    double oas_base_b = c->b.oas_monthly > 0 ? c->b.oas_monthly : c->b.oas_at_65;
+    double cpp_factor_a = c->a.cpp_monthly > 0 ? 1.0 : cpp_adjustment_factor(c->a.cpp_start, age65_a);
+    double cpp_factor_b = c->b.cpp_monthly > 0 ? 1.0 : cpp_adjustment_factor(c->b.cpp_start, age65_b);
+    double oas_factor_a = c->a.oas_monthly > 0 ? 1.0 : oas_adjustment_factor(c->a.oas_start, age65_a);
+    double oas_factor_b = c->b.oas_monthly > 0 ? 1.0 : oas_adjustment_factor(c->b.oas_start, age65_b);
 
     double tfsa_balance = c->tfsa_balance;
     double tfsa_contribution_room = c->tfsa_contribution_room;
@@ -379,7 +387,7 @@ int run_simulation_ex(const Config *c, const char *csv_path, const historical_re
                    the deceased hadn't started CPP, the unadjusted at-65
                    amount) */
                 int started = date_ge(cur, dp->cpp_start);
-                dec_cpp_today = dp->cpp_at_65 * (started ? (who == 0 ? cpp_factor_a : cpp_factor_b) : 1.0);
+                dec_cpp_today = (who == 0 ? cpp_base_a : cpp_base_b) * (started ? (who == 0 ? cpp_factor_a : cpp_factor_b) : 1.0);
                 if (who == 0) {
                     fund_b += fund_a; fund_a = 0.0;
                     fund_b_nonreg += fund_a_nonreg; fund_a_nonreg = 0.0;
@@ -454,10 +462,10 @@ int run_simulation_ex(const Config *c, const char *csv_path, const historical_re
 
         int retired = date_ge(cur, c->retirement_date);
 
-        double cpp_a = date_ge(cur, c->a.cpp_start) ? c->a.cpp_at_65 * cpp_factor_a * gov_inflate : 0.0;
-        double cpp_b = date_ge(cur, c->b.cpp_start) ? c->b.cpp_at_65 * cpp_factor_b * gov_inflate : 0.0;
-        double oas_a = date_ge(cur, c->a.oas_start) ? c->a.oas_at_65 * oas_factor_a * gov_inflate : 0.0;
-        double oas_b = date_ge(cur, c->b.oas_start) ? c->b.oas_at_65 * oas_factor_b * gov_inflate : 0.0;
+        double cpp_a = date_ge(cur, c->a.cpp_start) ? cpp_base_a * cpp_factor_a * gov_inflate : 0.0;
+        double cpp_b = date_ge(cur, c->b.cpp_start) ? cpp_base_b * cpp_factor_b * gov_inflate : 0.0;
+        double oas_a = date_ge(cur, c->a.oas_start) ? oas_base_a * oas_factor_a * gov_inflate : 0.0;
+        double oas_b = date_ge(cur, c->b.oas_start) ? oas_base_b * oas_factor_b * gov_inflate : 0.0;
         if (!both_alive) {
             /* CPP survivor's pension (65+ rule): cpp_survivor_rate of the
                deceased's pension, but own + survivor's pension may not exceed
